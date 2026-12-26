@@ -1,78 +1,65 @@
 package com.example.tvminibrowser
 
-import android.app.Activity
+import android.app.AlarmManager
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.os.Build
-import android.os.Bundle
-import android.view.KeyEvent
-import android.view.WindowManager
-import android.webkit.WebView
-import android.webkit.WebViewClient
+import java.util.Calendar
 
-class MainActivity : Activity() {
+class AlarmReceiver : BroadcastReceiver() {
 
-    private lateinit var webView: WebView
-    private var refreshReceiver: BroadcastReceiver? = null
+    override fun onReceive(context: Context, intent: Intent) {
+        // Сигнал для MainActivity: обновить WebView
+        context.sendBroadcast(Intent(ACTION_REFRESH))
 
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
+        // Перепланировать будильник на следующие сутки
+        scheduleDailyAlarm(context)
+    }
 
-        // Не даём экрану погаснуть, пока приложение на переднем плане
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+    companion object {
+        const val ACTION_REFRESH = "com.example.tvminibrowser.ACTION_REFRESH"
+        private const val REQUEST_CODE = 1001
 
-        webView = WebView(this).apply {
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.databaseEnabled = true
-            webViewClient = WebViewClient()
-            loadUrl("https://google.com")
-            isFocusable = true
-            isFocusableInTouchMode = true
-            requestFocus()
-        }
+        fun scheduleDailyAlarm(context: Context) {
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
 
-        setContentView(webView)
+            val intent = Intent(context, AlarmReceiver::class.java)
+            val pendingIntent = PendingIntent.getBroadcast(
+                context,
+                REQUEST_CODE,
+                intent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+            )
 
-        // Приёмник сигнала от AlarmManager: обновляем страницу в 8:00
-        refreshReceiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context?, intent: Intent?) {
-                if (intent?.action == AlarmReceiver.ACTION_REFRESH) {
-                    webView.reload()
+            // Ближайшие 8:00 (сегодня или завтра)
+            val calendar = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, 8)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+                if (timeInMillis <= System.currentTimeMillis()) {
+                    add(Calendar.DAY_OF_MONTH, 1)
                 }
             }
-        }
 
-        val filter = IntentFilter(AlarmReceiver.ACTION_REFRESH)
-        // Исправление для Android 14+ (API 34 и выше, включая ваш API 36):
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(refreshReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
-        } else {
-            registerReceiver(refreshReceiver, filter)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                !alarmManager.canScheduleExactAlarms()
+            ) {
+                // На Android 12+ без разрешения на точные будильники — неточный, но сработает
+                alarmManager.setAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    calendar.timeInMillis,
+                    pendingIntent
+                )
+            } else {
+                alarmManager.setExactAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    calendar.timeInMillis,
+                    pendingIntent
+                )
+            }
         }
-
-        // Планируем ежедневный будильник на 8:00
-        AlarmReceiver.scheduleDailyAlarm(this)
-    }
-
-    override fun onDestroy() {
-        super.onDestroy()
-        try {
-            refreshReceiver?.let { unregisterReceiver(it) }
-        } catch (_: IllegalArgumentException) {
-            // Игнорируем, если ресивер уже был отписан
-        }
-        refreshReceiver = null
-    }
-
-    // Кнопка «Назад» на пульте: назад по истории WebView, иначе — выход
-    override fun onKeyDown(keyCode: Int, event: KeyEvent?): Boolean {
-        if (keyCode == KeyEvent.KEYCODE_BACK && webView.canGoBack()) {
-            webView.goBack()
-            return true
-        }
-        return super.onKeyDown(keyCode, event)
     }
 }
