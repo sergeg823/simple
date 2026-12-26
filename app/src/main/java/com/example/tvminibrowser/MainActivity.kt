@@ -19,6 +19,8 @@ class MainActivity : Activity() {
             webViewClient = WebViewClient()
             loadUrl("https://www.google.com") // 改成你的首页
         }
+        registerReceiver(refreshReceiver, IntentFilter("com.example.tvminibrowser.REFRESH_PAGE"))
+        scheduleDailyAlarm(this)
         setContentView(webView)
     }
 
