@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.WindowManager
@@ -43,7 +44,14 @@ class MainActivity : Activity() {
                 }
             }
         }
-        registerReceiver(refreshReceiver, IntentFilter(AlarmReceiver.ACTION_REFRESH))
+
+        val filter = IntentFilter(AlarmReceiver.ACTION_REFRESH)
+        // Исправление для Android 14+ (API 34 и выше, включая ваш API 36):
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            registerReceiver(refreshReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(refreshReceiver, filter)
+        }
 
         // Планируем ежедневный будильник на 8:00
         AlarmReceiver.scheduleDailyAlarm(this)
@@ -51,7 +59,11 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        refreshReceiver?.let { unregisterReceiver(it) }
+        try {
+            refreshReceiver?.let { unregisterReceiver(it) }
+        } catch (_: IllegalArgumentException) {
+            // Игнорируем, если ресивер уже был отписан
+        }
         refreshReceiver = null
     }
 
