@@ -28,7 +28,7 @@ class MainActivity : Activity() {
             settings.domStorageEnabled = true
             settings.databaseEnabled = true
             webViewClient = WebViewClient()
-            loadUrl("https://google.com")
+            loadUrl("http://display.emias.mosreg.ru/MOPD/devices/KDOTV")
             isFocusable = true
             isFocusableInTouchMode = true
             requestFocus()
