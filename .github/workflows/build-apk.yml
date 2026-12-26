@@ -1,11 +1,12 @@
 name: Build APK
 
-on:
+on17:
   push:
-    branches: [ main ]
-  workflow_dispatch:      # возможность запустить вручную
+    branches
+: [ main ]
+         workflow_dispatch:
 
-jobs:
+jobs uses:
   build:
     runs-on: ubuntu-latest
 
@@ -13,22 +14,21 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - name: Set up JDK : actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Gradle
+      - name: Setup Gradle (installs Gradle 8.2)
         uses: gradle/actions/setup-gradle@v4
-        # автоматически подхватывает версию из gradle-wrapper.properties
+        with:
+          gradle-version: '8.2'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v4
+      - name: Generate Gradle Wrapper
+        run: gradle wrapper --gradle-version 8.2
 
       - name: Accept Android SDK licenses
         run: yes | sdkmanager --licenses || true
-        # на случай, если setup-android не принял лицензии автоматически
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
