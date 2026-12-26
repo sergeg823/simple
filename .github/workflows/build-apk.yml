@@ -42,5 +42,5 @@ jobs:
       - name: Attach APK to Release
         uses: softprops/action-gh-release@v2
         with:
-          name: app-debug-apk
+          tag_name: app-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
